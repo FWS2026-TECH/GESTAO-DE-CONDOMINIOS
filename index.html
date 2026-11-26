@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestão Condominial — Lançamentos & Conciliação (OFX / PDF)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { font-size: 1.05rem; font-weight: 700; }
+    .brand small { display: block; color: var(--muted); font-size: 0.78rem; }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    select, input, textarea, button {
+      font-family: inherit;
+      font-size: 0.88rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    select, input, textarea {
+      padding: 8px 10px;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    button {
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--surface-2);
+      color: var(--text);
+      transition: 0.15s ease;
+    }
+    button:hover { background: #e2e8f0; }
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    button.danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    .container { max-width: 1320px; margin: 20px auto; padding: 0 20px 48px; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .card h2 { font-size: 1rem; margin-bottom: 10px; }
+    .card h3 { font-size: 0.92rem; margin-bottom: 8px; color: var(--muted); }
+
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .kpi-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+    .pos { color: var(--success); }
+    .neg { color: var(--danger); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input, .field select, .field textarea { width: 100%; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { background: var(--surface-2); font-weight: 700; color: #334155; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .badge.ok { background: var(--success-bg); color: var(--success); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .badge.err { background: var(--danger-bg); color: var(--danger); }
+
+    .dropzone {
+      border: 2px dashed #93c5fd;
+      background: #eff6ff;
+      border-radius: var(--radius);
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .dropzone p { font-size: 0.88rem; color: #1e3a8a; margin-bottom: 8px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .prestacao-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .prestacao-header {
+      border-bottom: 2px solid var(--text);
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media print {
+      header, .tabs, .no-print { display: none !important; }
+      body { background: #fff; }
+      .container { margin: 0; padding: 0; max-width: 100%; }
+      .card, .prestacao-box, .table-wrap { border: 1px solid #cbd5e1; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div>
+        <h1>Gestão Condominial — OFX &amp; PDF</h1>
+        <small>Lançamentos, Plano de Contas, Conciliação Mensal e Prestação de Contas</small>
+      </div>
+    </div>
+    <div class="header-controls no-print">
+      <label for="activeCondo" style="font-size:0.8rem;font-weight:700;color:var(--muted);">Condomínio:</label>
+      <select id="activeCondo" onchange="switchCondo(this.value)"></select>
+      <button onclick="exportBackupJSON()">Exportar Backup (.JSON)</button>
+      <button onclick="document.getElementById('importJsonInput').click()">Importar Backup</button>
+      <input type="file" id="importJsonInput" accept=".json" style="display:none" onchange="importBackupJSON(event)" />
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="tabs no-print">
+      <button class="tab-btn active" onclick="openTab('lancamentos', this)">1. Lançamentos &amp; Balancete</button>
+      <button class="tab-btn" onclick="openTab('conciliacao', this)">2. Conciliar Extrato (OFX / PDF)</button>
+      <button class="tab-btn" onclick="openTab('prestacao', this)">3. Prestação de Contas</button>
+      <button class="tab-btn" onclick="openTab('condominios', this)">4. Condomínios &amp; Plano de Contas</button>
+    </div>
+
+    <!-- ABA 1: LANÇAMENTOS -->
+    <section id="panel-lancamentos" class="panel active">
+      <div class="grid-4" id="kpiGrid"></div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h2>Novo Lançamento Manual (Entrada / Saída)</h2>
+        <form id="manualForm" class="form-grid" onsubmit="addManualTx(event)">
+          <div class="field">
+            <label>Data</label>
+            <input type="date" id="txDate" required />
+          </div>
+          <div class="field">
+            <label>Tipo</label>
+            <select id="txType" onchange="updateCategorySelect('txType', 'txCategory')">
+              <option value="entrada">Entrada (Receita)</option>
+              <option value="saida">Saída (Despesa / Estorno)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Classe / Categoria</label>
+            <select id="txCategory"></select>
+          </div>
+          <div class="field">
+            <label>Favorecido / Pagador / Histórico</label>
+            <input type="text" id="txDesc" placeholder="Ex.: Pix recebido - Unidade 02" required />
+          </div>
+          <div class="field">
+            <label>Valor (R$)</label>
+            <input type="number" step="0.01" min="0.01" id="txAmount" placeholder="0,00" required />
+          </div>
+          <div class="field">
+            <button type="submit" class="primary" style="width:100%">Salvar Lançamento</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div class="toolbar">
+          <h2 style="margin:0">Livro-Razão e Balancete por Classe</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <label style="font-size:0.8rem;font-weight:600;color:var(--muted);">Competência:</label>
+            <select id="filterMonth" onchange="renderAll()"></select>
+            <input type="text" id="filterText" placeholder="Buscar histórico ou classe..." oninput="renderAll()" />
+            <button onclick="exportCSV()">Exportar CSV</button>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div>
+            <h3>Resumo por Classe (Período Filtrado)</h3>
+            <div class="table-wrap"><table id="classSummaryTable"></table></div>
+          </div>
+          <div>
+            <h3>Resumo Mensal (Todos os Meses do Condomínio)</h3>
+            <div class="table-wrap"><table id="monthSummaryTable"></table></div>
+          </div>
+        </div>
+        <h3>Lançamentos Detalhados (Com Saldo Acumulado)</h3>
+        <div class="table-wrap"><table id="txTable"></table></div>
+      </div>
+    </section>
+
+    <!-- ABA 2: CONCILIAÇÃO OFX / PDF -->
+    <section id="panel-conciliacao" class="panel">
+      <div class="card">
+        <h2>Conciliação Mensal de Extrato Bancário (OFX ou PDF)</h2>
+        <p style="font-size:0.86rem;color:var(--muted);margin-bottom:12px;">
+          Selecione um arquivo <strong>.ofx</strong> ou <strong>.pdf</strong> do mês para ler as movimentações, classificar automaticamente pelas regras <em>De → Para</em> e marcar o que já existe nos lançamentos para evitar duplicidade.
+        </p>
+
+        <div class="dropzone">
+          <p><strong>Arraste ou escolha o extrato mensal (.OFX ou .PDF)</strong></p>
+          <input type="file" id="statementFile" accept=".ofx,.txt,.pdf" onchange="handleStatementFile(event)" />
+          <div id="parseStatus" style="margin-top:8px;font-size:0.82rem;font-weight:600;"></div>
+        </div>
+
+        <div class="toolbar">
+          <div id="reconcileSummary" style="font-size:0.88rem;font-weight:600;">Nenhum extrato carregado.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button onclick="selectNonDuplicateStaged(true)">Marcar Novos</button>
+            <button onclick="selectNonDuplicateStaged(false)">Desmarcar Todos</button>
+            <button class="primary" onclick="importSelectedStaged()">Importar Selecionados para Lançamentos</button>
+          </div>
+        </div>
+
+        <div class="table-wrap"><table id="stagedTable"></table></div>
+      </div>
+    </section>
+
+    <!-- ABA 3: PRESTAÇÃO DE CONTAS -->
+    <section id="panel-prestacao" class="panel">
+      <div class="toolbar no-print">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <label style="font-size:0.84rem;font-weight:700;">Mês de Referência:</label>
+          <select id="prestacaoMonth" onchange="renderPrestacao()"></select>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="primary" onclick="window.print()">Imprimir / Salvar PDF</button>
+        </div>
+      </div>
+
+      <div class="prestacao-box" id="prestacaoContent"></div>
+    </section>
+
+    <!-- ABA 4: CONDOMÍNIOS & PLANO DE CONTAS -->
+    <section id="panel-condominios" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Cadastrar Novo Condomínio</h2>
+          <form onsubmit="addCondo(event)" class="form-grid">
+            <div class="field">
+              <label>Nome do Condomínio</label>
+              <input type="text" id="newCondoName" placeholder="Ex.: Condomínio Residencial..." required />
+            </div>
+            <div class="field">
+              <label>CNPJ</label>
+              <input type="text" id="newCondoCnpj" placeholder="00.000.000/0001-00" />
+            </div>
+            <div class="field">
+              <label>Banco / Agência / Conta</label>
+              <input type="text" id="newCondoBank" placeholder="Banco Inter — Ag. 0001-9 / Cc. 00000-0" />
+            </div>
+            <div class="field">
+              <label>Saldo Anterior Inicial (R$)</label>
+              <input type="number" step="0.01" id="newCondoInitBal" value="0.00" />
+            </div>
+            <div class="field" style="grid-column: 1 / -1;">
+              <button type="submit" class="primary">Adicionar Condomínio</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Nova Regra Automática (De → Para)</h2>
+          <p style="font-size:0.82rem;color:var(--muted);margin-bottom:10px;">
+            Qualquer lançamento cujo histórico contenha o termo abaixo (sem diferenciar maiúsculas/minúsculas) será classificado automaticamente na leitura de OFX e PDF.
+          </p>
+          <form onsubmit="addRule(event)" class="form-grid">
+            <div class="field">
+              <label>Palavra-Chave no Histórico</label>
+              <input type="text" id="ruleKeyword" placeholder="Ex.: SABESP ou F W S CONTABILIDADE" required />
+            </div>
+            <div class="field">
+              <label>Tipo</label>
+              <select id="ruleType" onchange="updateCategorySelect('ruleType', 'ruleCategory')">
+                <option value="saida">Saída</option>
+                <option value="entrada">Entrada</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Classe Destino</label>
+              <select id="ruleCategory"></select>
+            </div>
+            <div class="field">
+              <button type="submit" class="primary" style="width:100%">Salvar Regra</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h2>Condomínios Cadastrados</h2>
+        <div class="table-wrap"><table id="condosTable"></table></div>
+      </div>
+
+      <div class="card">
+        <h2>Plano de Contas e Regras Ativas</h2>
+        <div class="table-wrap"><table id="rulesTable"></table></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const DEFAULT_CATEGORIES = {
+      entrada: [
+        "1.01 - Taxas e Rateios Condominiais",
+        "1.02 - Fundo de Obras / Extraordinário",
+        "1.03 - Acordos, Multas e Juros",
+        "1.04 - Outras Receitas / Créditos Diversos"
+      ],
+      saida: [
+        "2.01 - Honorários Contábeis e Administração",
+        "2.02 - Tarifas Bancárias",
+        "3.01 - Energia Elétrica (Áreas Comuns)",
+        "3.02 - Água e Esgoto",
+        "4.01 - Zeladoria e Apoio Operacional",
+        "4.02 - Limpeza e Conservação",
+        "5.01 - Materiais de Limpeza e Copa",
+        "5.02 - Materiais de Construção, Elétrica e Pintura",
+        "5.03 - Serviços de Terceiros e Obras/Reformas",
+        "6.01 - Devolução / Reembolso a Condôminos"
+      ]
+    };
+
+    const DEFAULT_RULES = [
+      { keyword: "F W S CONTABILIDADE", type: "saida", category: "2.01 - Honorários Contábeis e Administração" },
+      { keyword: "ELEKTRO", type: "saida", category: "3.01 - Energia Elétrica (Áreas Comuns)" },
+      { keyword: "0662671538", type: "saida", category: "3.01 - Energia Elétrica (Áreas Comuns)" },
+      { keyword: "SABESP", type: "saida", category: "3.02 - Água e Esgoto" },
+      { keyword: "SANEAMENTO BASICO", type: "saida", category: "3.02 - Água e Esgoto" },
+      { keyword: "0000006573215", type: "saida", category: "3.02 - Água e Esgoto" },
+      { keyword: "FABRICIO MARTINS", type: "saida", category: "4.01 - Zeladoria e Apoio Operacional" },
+      { keyword: "ERNANDES DE JESUS", type: "saida", category: "4.01 - Zeladoria e Apoio Operacional" },
+      { keyword: "IMPACTO ZELADORIA", type: "saida", category: "4.01 - Zeladoria e Apoio Operacional" },
+      { keyword: "GESSI RAMOS", type: "saida", category: "4.02 - Limpeza e Conservação" },
+      { keyword: "QUALICLEAN", type: "saida", category: "5.01 - Materiais de Limpeza e Copa" },
+      { keyword: "SUPERMERCADO MAXIMO", type: "saida", category: "5.01 - Materiais de Limpeza e Copa" },
+      { keyword: "RAYTONTINTAS", type: "saida", category: "5.02 - Materiais de Construção, Elétrica e Pintura" },
+      { keyword: "RAYTON TINTAS", type: "saida", category: "5.02 - Materiais de Construção, Elétrica e Pintura" },
+      { keyword: "COMERCIALITAGUA", type: "saida", category: "5.02 - Materiais de Construção, Elétrica e Pintura" },
+      { keyword: "COMERCIAL ITAGUA", type: "saida", category: "5.02 - Materiais de Construção, Elétrica e Pintura" },
+      { keyword: "MARKETPLACE", type: "saida", category: "5.02 - Materiais de Construção, Elétrica e Pintura" },
+      { keyword: "THIAGO DE OLIVEIRA", type: "saida", category: "5.03 - Serviços de Terceiros e Obras/Reformas" },
+      { keyword: "WILLISSON ESTEVAM", type: "saida", category: "5.03 - Serviços de Terceiros e Obras/Reformas" },
+      { keyword: "NATALIA", type: "saida", category: "5.03 - Serviços de Terceiros e Obras/Reformas" },
+      { keyword: "THISSYANE", type: "saida", category: "5.03 - Serviços de Terceiros e Obras/Reformas" },
+      { keyword: "ITAMAR", type: "entrada", category: "1.01 - Taxas e Rateios Condominiais" },
+      { keyword: "FREDERICO", type: "entrada", category: "1.01 - Taxas e Rateios Condominiais" },
+      { keyword: "MARISA", type: "entrada", category: "1.01 - Taxas e Rateios Condominiais" },
+      { keyword: "SARAH", type: "entrada", category: "1.01 - Taxas e Rateios Condominiais" },
+      { keyword: "LEOPOLDO", type: "entrada", category: "1.01 - Taxas e Rateios Condominiais" },
+      { keyword: "OLIVIA", type: "entrada", category: "1.01 - Taxas e Rateios Condominiais" }
+    ];
+
+    const STORAGE_KEY = "condo_system_state_v1";
+
+    let state = {
+      activeCondoId: "condo-sete-estrela",
+      condos: [
+        {
+          id: "condo-sete-estrela",
+          name: "Condomínio Residencial Sete Estrela",
+          cnpj: "19.330.762/0001-84",
+          bank: "Banco Inter — Ag. 0001-9 / Cc. 39400911-8",
+          initialBalance: 0
+        }
+      ],
+      transactions: [],
+      rules: DEFAULT_RULES
+    };
+
+    let stagedItems = [];
+
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+          if (!state.condos || !state.condos.length) {
+            state.condos = [{
+              id: "condo-sete-estrela",
+              name: "Condomínio Residencial Sete Estrela",
+              cnpj: "19.330.762/0001-84",
+              bank: "Banco Inter — Ag. 0001-9 / Cc. 39400911-8",
+              initialBalance: 0
+            }];
+          }
+          if (!state.rules || !state.rules.length) state.rules = [...DEFAULT_RULES];
+        } catch (e) {
+          console.error("Erro ao carregar estado:", e);
+        }
+      }
+      document.getElementById("txDate").value = new Date().toISOString().slice(0, 10);
+      updateCategorySelect("txType", "txCategory");
+      updateCategorySelect("ruleType", "ruleCategory");
+      renderAll();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function fmtBRL(val) {
+      return Number(val || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function ymFromDate(isoDate) {
+      return (isoDate || "").slice(0, 7);
+    }
+
+    function getActiveCondo() {
+      return state.condos.find(c => c.id === state.activeCondoId) || state.condos[0];
+    }
+
+    function switchCondo(id) {
+      state.activeCondoId = id;
+      stagedItems = [];
+      saveState();
+      renderAll();
+    }
+
+    function openTab(tabName, btn) {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("panel-" + tabName).classList.add("active");
+      if (btn) btn.classList.add("active");
+      if (tabName === "prestacao") renderPrestacao();
+    }
+
+    function updateCategorySelect(typeSelId, catSelId) {
+      const t = document.getElementById(typeSelId).value;
+      const sel = document.getElementById(catSelId);
+      sel.innerHTML = DEFAULT_CATEGORIES[t]
+        .map(c => `<option value="${c}">${c}</option>`)
+        .join("");
+    }
+
+    function classifyByRules(desc, amount) {
+      const upper = (desc || "").toUpperCase();
+      const defaultType = amount >= 0 ? "entrada" : "saida";
+      for (const r of state.rules) {
+        if (r.keyword && upper.includes(r.keyword.toUpperCase())) {
+          return {
+            type: r.type,
+            category: r.category
+          };
+        }
+      }
+      return {
+        type: defaultType,
+        category: defaultType === "entrada"
+          ? "1.04 - Outras Receitas / Créditos Diversos"
+          : "5.03 - Serviços de Terceiros e Obras/Reformas"
+      };
+    }
+
+    function addManualTx(e) {
+      e.preventDefault();
+      const date = document.getElementById("txDate").value;
+      const type = document.getElementById("txType").value;
+      const category = document.getElementById("txCategory").value;
+      const desc = document.getElementById("txDesc").value.trim();
+      const rawAmt = Math.abs(parseFloat(document.getElementById("txAmount").value || "0"));
+      if (!date || !desc || !rawAmt) return;
+
+      const signedAmount = type === "entrada" ? rawAmt : -rawAmt;
+      state.transactions.push({
+        id: "tx-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        condoId: getActiveCondo().id,
+        date,
+        ym: ymFromDate(date),
+        type,
+        category,
+        desc,
+        amount: signedAmount,
+        source: "Manual"
+      });
+      saveState();
+      document.getElementById("txDesc").value = "";
+      document.getElementById("txAmount").value = "";
+      renderAll();
+    }
+
+    function deleteTx(id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function getCondoTransactionsOrdered() {
+      const condoId = getActiveCondo().id;
+      return state.transactions
+        .filter(t => t.condoId === condoId)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    }
+
+    function renderCondoDropdowns() {
+      const sel = document.getElementById("activeCondo");
+      sel.innerHTML = state.condos
+        .map(c => `<option value="${c.id}" ${c.id === getActiveCondo().id ? "selected" : ""}>${c.name} (${c.cnpj || "sem CNPJ"})</option>`)
+        .join("");
+    }
+
+    function renderAll() {
+      renderCondoDropdowns();
+      const orderedAll = getCondoTransactionsOrdered();
+      const condo = getActiveCondo();
+
+      // Compute running balance across all condo transactions
+      let running = Number(condo.initialBalance || 0);
+      const withBalance = orderedAll.map(t => {
+        running = Number((running + Number(t.amount)).toFixed(2));
+        return { ...t, runningBalance: running };
+      });
+
+      // Months available
+      const months = [...new Set(withBalance.map(t => t.ym))].sort().reverse();
+      const filterMonthEl = document.getElementById("filterMonth");
+      const prevMonthFilter = filterMonthEl.value;
+      filterMonthEl.innerHTML = `<option value="">Todos os meses</option>` +
+        months.map(m => `<option value="${m}">${m}</option>`).join("");
+      if (months.includes(prevMonthFilter)) filterMonthEl.value = prevMonthFilter;
+
+      const prestMonthEl = document.getElementById("prestacaoMonth");
+      const prevPrest = prestMonthEl.value;
+      prestMonthEl.innerHTML = months.map(m => `<option value="${m}">${m}</option>`).join("");
+      if (months.includes(prevPrest)) prestMonthEl.value = prevPrest;
+
+      const textFilter = (document.getElementById("filterText").value || "").trim().toUpperCase();
+      const monthFilter = filterMonthEl.value;
+
+      const filtered = withBalance.filter(t => {
+        if (monthFilter && t.ym !== monthFilter) return false;
+        if (textFilter) {
+          const hay = `${t.desc} ${t.category} ${t.date}`.toUpperCase();
+          if (!hay.includes(textFilter)) return false;
+        }
+        return true;
+      });
+
+      const totalIn = filtered.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+      const totalOut = filtered.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+      const finalBal = withBalance.length ? withBalance[withBalance.length - 1].runningBalance : Number(condo.initialBalance || 0);
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="card">
+          <div class="kpi-label">Entradas (Filtro)</div>
+          <div class="kpi-val pos">${fmtBRL(totalIn)}</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Saídas (Filtro)</div>
+          <div class="kpi-val neg">${fmtBRL(totalOut)}</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Resultado Líquido (Filtro)</div>
+          <div class="kpi-val ${totalIn - totalOut >= 0 ? "pos" : "neg"}">${fmtBRL(totalIn - totalOut)}</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Saldo Atual em Conta</div>
+          <div class="kpi-val">${fmtBRL(finalBal)}</div>
+        </div>
+      `;
+
+      // Class summary
+      const classMap = {};
+      for (const t of filtered) {
+        if (!classMap[t.category]) classMap[t.category] = { category: t.category, inVal: 0, outVal: 0, qtd: 0 };
+        classMap[t.category].qtd += 1;
+        if (t.amount > 0) classMap[t.category].inVal += t.amount;
+        else classMap[t.category].outVal += Math.abs(t.amount);
+      }
+      const classRows = Object.values(classMap).sort((a, b) => (b.inVal + b.outVal) - (a.inVal + a.outVal));
+      document.getElementById("classSummaryTable").innerHTML = `
+        <thead><tr><th>Classe</th><th class="num">Qtd</th><th class="num">Entradas</th><th class="num">Saídas</th></tr></thead>
+        <tbody>
+          ${classRows.length ? classRows.map(r => `
+            <tr>
+              <td>${r.category}</td>
+              <td class="num">${r.qtd}</td>
+              <td class="num pos">${r.inVal ? fmtBRL(r.inVal) : "—"}</td>
+              <td class="num neg">${r.outVal ? fmtBRL(r.outVal) : "—"}</td>
+            </tr>
+          `).join("") : `<tr><td colspan="4" style="color:var(--muted)">Sem lançamentos no filtro.</td></tr>`}
+        </tbody>
+      `;
+
+      // Month summary
+      const monthMap = {};
+      for (const t of withBalance) {
+        if (!monthMap[t.ym]) monthMap[t.ym] = { ym: t.ym, inVal: 0, outVal: 0, endBal: t.runningBalance };
+        if (t.amount > 0) monthMap[t.ym].inVal += t.amount;
+        else monthMap[t.ym].outVal += Math.abs(t.amount);
+        monthMap[t.ym].endBal = t.runningBalance;
+      }
+      const monthRows = Object.values(monthMap).sort((a, b) => b.ym.localeCompare(a.ym));
+      document.getElementById("monthSummaryTable").innerHTML = `
+        <thead><tr><th>Mês</th><th class="num">Entradas</th><th class="num">Saídas</th><th class="num">Saldo Final</th></tr></thead>
+        <tbody>
+          ${monthRows.length ? monthRows.map(m => `
+            <tr>
+              <td><strong>${m.ym}</strong></td>
+              <td class="num pos">${fmtBRL(m.inVal)}</td>
+              <td class="num neg">${fmtBRL(m.outVal)}</td>
+              <td class="num"><strong>${fmtBRL(m.endBal)}</strong></td>
+            </tr>
+          `).join("") : `<tr><td colspan="4" style="color:var(--muted)">Nenhum mês lançado.</td></tr>`}
+        </tbody>
+      `;
+
+      // Detailed TX table (most recent first for usability)
+      const txDisplay = [...filtered].reverse();
+      document.getElementById("txTable").innerHTML = `
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Histórico / Favorecido</th>
+            <th>Classe</th>
+            <th>Origem</th>
+            <th class="num">Valor</th>
+            <th class="num">Saldo Acumulado</th>
+            <th class="no-print">Ação</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${txDisplay.length ? txDisplay.map(t => `
+            <tr>
+              <td>${t.date.split("-").reverse().join("/")}</td>
+              <td>${escapeHtml(t.desc)}</td>
+              <td>${escapeHtml(t.category)}</td>
+              <td>${escapeHtml(t.source || "Manual")}</td>
+              <td class="num ${t.amount >= 0 ? "pos" : "neg"}"><strong>${fmtBRL(t.amount)}</strong></td>
+              <td class="num">${fmtBRL(t.runningBalance)}</td>
+              <td class="no-print"><button class="danger" onclick="deleteTx('${t.id}')">Excluir</button></td>
+            </tr>
+          `).join("") : `<tr><td colspan="7" style="color:var(--muted)">Nenhum lançamento encontrado. Importe um OFX/PDF ou lance manualmente.</td></tr>`}
+        </tbody>
+      `;
+
+      renderCondosTable();
+      renderRulesTable();
+      renderPrestacao();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // --- OFX & PDF PARSERS ---
+    async function handleStatementFile(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById("parseStatus");
+      statusEl.textContent = "Processando arquivo...";
+
+      try {
+        let rawItems = [];
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith(".ofx") || lower.endsWith(".txt")) {
+          const text = await file.text();
+          rawItems = parseOFX(text);
+        } else if (lower.endsWith(".pdf")) {
+          rawItems = await parsePDFStatement(file);
+        } else {
+          throw new Error("Formato não suportado. Use .OFX ou .PDF.");
+        }
+
+        const existing = getCondoTransactionsOrdered();
+        stagedItems = rawItems.map((item, idx) => {
+          const cls = classifyByRules(item.desc, item.amount);
+          const isDup = existing.some(e =>
+            e.date === item.date &&
+            Math.abs(Number(e.amount) - Number(item.amount)) < 0.005 &&
+            e.desc.trim().toUpperCase() === item.desc.trim().toUpperCase()
+          );
+          return {
+            tempId: "st-" + idx,
+            date: item.date,
+            ym: ymFromDate(item.date),
+            desc: item.desc,
+            amount: Number(item.amount),
+            type: cls.type,
+            category: cls.category,
+            source: lower.endsWith(".pdf") ? "PDF" : "OFX",
+            isDup,
+            selected: !isDup
+          };
+        });
+
+        statusEl.textContent = `Extrato lido: ${stagedItems.length} movimentações encontradas em "${file.name}".`;
+        renderStagedTable();
+      } catch (err) {
+        statusEl.textContent = "Erro ao ler extrato: " + err.message;
+      }
+    }
+
+    function parseOFX(ofxText) {
+      const blocks = ofxText.match(/<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi) || [];
+      const items = [];
+      for (const b of blocks) {
+        const dtMatch = b.match(/<DTPOSTED>([^<\r\n]+)/i);
+        const amtMatch = b.match(/<TRNAMT>([^<\r\n]+)/i);
+        const memoMatch = b.match(/<MEMO>([^<\r\n]+)/i);
+        const nameMatch = b.match(/<NAME>([^<\r\n]+)/i);
+        if (!dtMatch || !amtMatch) continue;
+
+        const dRaw = dtMatch[1].trim().replace(/[^0-9]/g, "");
+        const isoDate = `${dRaw.slice(0, 4)}-${dRaw.slice(4, 6)}-${dRaw.slice(6, 8)}`;
+        const amount = parseFloat(amtMatch[1].trim().replace(",", "."));
+        const desc = ((memoMatch ? memoMatch[1] : "") || (nameMatch ? nameMatch[1] : "") || "Movimentação OFX").trim();
+        if (!isNaN(amount) && isoDate.length === 10) {
+          items.push({ date: isoDate, amount, desc });
+        }
+      }
+      return items;
+    }
+
+    async function parsePDFStatement(file) {
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      let fullText = "";
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const strings = content.items.map(it => it.str);
+        fullText += "\n" + strings.join(" ") + "\n";
+      }
+
+      const monthsMap = {
+        janeiro: "01", fevereiro: "02", "março": "03", marco: "03", abril: "04",
+        maio: "05", junho: "06", julho: "07", agosto: "08", setembro: "09",
+        outubro: "10", novembro: "11", dezembro: "12"
+      };
+
+      const parseBRLNum = (s) => parseFloat(s.replace(/R\$/gi, "").replace(/\s+/g, "").replace(/\./g, "").replace(",", "."));
+
+      // Pattern suited to Banco Inter PDFs: "10 de Outubro de 2024 Saldo do dia: R$ 1,00 ..."
+      const items = [];
+      const normalized = fullText.replace(/\s+/g, " ");
+      const dateRegex = /(\d{1,2})\s+de\s+([A-Za-zçÇ]+)\s+de\s+(\d{4})\s+Saldo do dia:\s*-?R\$\s*[\d\.,]+/gi;
+
+      const dateMatches = [...normalized.matchAll(dateRegex)];
+      if (dateMatches.length > 0) {
+        for (let i = 0; i < dateMatches.length; i++) {
+          const m = dateMatches[i];
+          const day = String(m[1]).padStart(2, "0");
+          const mon = monthsMap[m[2].toLowerCase()];
+          const year = m[3];
+          if (!mon) continue;
+          const isoDate = `${year}-${mon}-${day}`;
+
+          const startIdx = m.index + m[0].length;
+          const endIdx = (i + 1 < dateMatches.length) ? dateMatches[i + 1].index : normalized.length;
+          const seg = normalized.slice(startIdx, endIdx);
+
+          const txRegex = /([A-Za-zÀ-ÿ0-9\s:."\-/()]+?)\s+(-?R\$\s*[\d\.,]+)\s+(-?R\$\s*[\d\.,]+)/g;
+          for (const tm of seg.matchAll(txRegex)) {
+            const desc = tm[1].replace(/Fale com a gente[\s\S]*/i, "").trim();
+            const val = parseBRLNum(tm[2]);
+            if (desc && !isNaN(val) && !desc.includes("Saldo total")) {
+              items.push({ date: isoDate, amount: val, desc });
+            }
+          }
+        }
+      }
+
+      // Generic fallback if not Banco Inter date-header format
+      if (!items.length) {
+        const lines = fullText.split(/\r?\n/);
+        for (const line of lines) {
+          const dMatch = line.match(/(\d{2}\/\d{2}\/\d{4})/);
+          const vMatches = [...line.matchAll(/(-?R\$\s*[\d\.,]+)/gi)];
+          if (dMatch && vMatches.length >= 1) {
+            const [dd, mm, yyyy] = dMatch[1].split("/");
+            const isoDate = `${yyyy}-${mm}-${dd}`;
+            const val = parseBRLNum(vMatches[0][1]);
+            const desc = line.replace(dMatch[1], "").replace(/(-?R\$\s*[\d\.,]+)/gi, "").trim() || "Lançamento PDF";
+            if (!isNaN(val)) items.push({ date: isoDate, amount: val, desc });
+          }
+        }
+      }
+
+      if (!items.length) {
+        throw new Error("Não foi possível identificar lançamentos no PDF. Verifique se o PDF contém texto selecionável ou exporte em OFX.");
+      }
+      return items;
+    }
+
+    function renderStagedTable() {
+      const newCount = stagedItems.filter(i => !i.isDup).length;
+      const dupCount = stagedItems.filter(i => i.isDup).length;
+      document.getElementById("reconcileSummary").textContent =
+        `Total: ${stagedItems.length} | Novos: ${newCount} | Já lançados (possível duplicidade): ${dupCount}`;
+
+      const allCats = [...DEFAULT_CATEGORIES.entrada, ...DEFAULT_CATEGORIES.saida];
+      document.getElementById("stagedTable").innerHTML = `
+        <thead>
+          <tr>
+            <th>Importar</th>
+            <th>Status</th>
+            <th>Data</th>
+            <th>Descrição do Extrato</th>
+            <th>Classe Sugerida</th>
+            <th class="num">Valor</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${stagedItems.map(item => `
+            <tr>
+              <td><input type="checkbox" ${item.selected ? "checked" : ""} onchange="toggleStaged('${item.tempId}', this.checked)" /></td>
+              <td>${item.isDup
+                ? `<span class="badge warn">Já existe</span>`
+                : `<span class="badge ok">Novo</span>`}</td>
+              <td>${item.date.split("-").reverse().join("/")}</td>
+              <td>${escapeHtml(item.desc)}</td>
+              <td>
+                <select onchange="changeStagedCategory('${item.tempId}', this.value)">
+                  ${allCats.map(c => `<option value="${c}" ${item.category === c ? "selected" : ""}>${c}</option>`).join("")}
+                </select>
+              </td>
+              <td class="num ${item.amount >= 0 ? "pos" : "neg"}"><strong>${fmtBRL(item.amount)}</strong></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      `;
+    }
+
+    function toggleStaged(tempId, checked) {
+      const it = stagedItems.find(x => x.tempId === tempId);
+      if (it) it.selected = checked;
+    }
+
+    function changeStagedCategory(tempId, cat) {
+      const it = stagedItems.find(x => x.tempId === tempId);
+      if (it) {
+        it.category = cat;
+        it.type = cat.startsWith("1.") ? "entrada" : "saida";
+      }
+    }
+
+    function selectNonDuplicateStaged(val) {
+      stagedItems.forEach(i => { if (!i.isDup) i.selected = val; });
+      renderStagedTable();
+    }
+
+    function importSelectedStaged() {
+      const chosen = stagedItems.filter(i => i.selected);
+      if (!chosen.length) {
+        alert("Selecione ao menos um lançamento para importar.");
+        return;
+      }
+      const condoId = getActiveCondo().id;
+      for (const c of chosen) {
+        state.transactions.push({
+          id: "tx-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+          condoId,
+          date: c.date,
+          ym: c.ym,
+          type: c.type,
+          category: c.category,
+          desc: c.desc,
+          amount: c.amount,
+          source: c.source
+        });
+      }
+      saveState();
+      stagedItems = [];
+      document.getElementById("stagedTable").innerHTML = "";
+      document.getElementById("reconcileSummary").textContent = `${chosen.length} lançamentos importados com sucesso.`;
+      openTab("lancamentos", document.querySelector(".tab-btn"));
+      renderAll();
+    }
+
+    // --- PRESTAÇÃO DE CONTAS ---
+    function renderPrestacao() {
+      const condo = getActiveCondo();
+      const ordered = getCondoTransactionsOrdered();
+      const selMonth = document.getElementById("prestacaoMonth").value;
+      const box = document.getElementById("prestacaoContent");
+
+      if (!selMonth || !ordered.length) {
+        box.innerHTML = `<p style="color:var(--muted)">Cadastre ou importe lançamentos para gerar a prestação de contas.</p>`;
+        return;
+      }
+
+      const priorTx = ordered.filter(t => t.ym < selMonth);
+      const monthTx = ordered.filter(t => t.ym === selMonth);
+
+      const saldoAnterior = Number(condo.initialBalance || 0) + priorTx.reduce((s, t) => s + t.amount, 0);
+      const entradasMes = monthTx.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+      const saidasMes = monthTx.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+      const resultadoMes = entradasMes - saidasMes;
+      const saldoFinal = saldoAnterior + resultadoMes;
+
+      const byCat = {};
+      for (const t of monthTx) {
+        if (!byCat[t.category]) byCat[t.category] = { category: t.category, inVal: 0, outVal: 0 };
+        if (t.amount > 0) byCat[t.category].inVal += t.amount;
+        else byCat[t.category].outVal += Math.abs(t.amount);
+      }
+
+      box.innerHTML = `
+        <div class="prestacao-header">
+          <div>
+            <h2>Prestação de Contas — ${escapeHtml(condo.name)}</h2>
+            <div style="font-size:0.84rem;color:var(--muted)">
+              CNPJ: ${escapeHtml(condo.cnpj || "—")} | ${escapeHtml(condo.bank || "—")}
+            </div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:0.82rem;color:var(--muted)">Competência</div>
+            <div style="font-size:1.1rem;font-weight:700">${selMonth}</div>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="card"><div class="kpi-label">Saldo Anterior</div><div class="kpi-val">${fmtBRL(saldoAnterior)}</div></div>
+          <div class="card"><div class="kpi-label">Total de Entradas</div><div class="kpi-val pos">${fmtBRL(entradasMes)}</div></div>
+          <div class="card"><div class="kpi-label">Total de Saídas</div><div class="kpi-val neg">${fmtBRL(saidasMes)}</div></div>
+          <div class="card"><div class="kpi-label">Saldo Final do Mês</div><div class="kpi-val">${fmtBRL(saldoFinal)}</div></div>
+        </div>
+
+        <h3 style="margin-bottom:8px;color:var(--text)">Demonstrativo Sintético por Classe (${selMonth})</h3>
+        <div class="table-wrap" style="margin-bottom:18px;">
+          <table>
+            <thead><tr><th>Classe de Receita / Despesa</th><th class="num">Entradas</th><th class="num">Saídas</th></tr></thead>
+            <tbody>
+              ${Object.values(byCat).map(c => `
+                <tr>
+                  <td>${escapeHtml(c.category)}</td>
+                  <td class="num pos">${c.inVal ? fmtBRL(c.inVal) : "—"}</td>
+                  <td class="num neg">${c.outVal ? fmtBRL(c.outVal) : "—"}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-bottom:8px;color:var(--text)">Relação Analítica de Movimentações (${monthTx.length} lançamentos)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Data</th><th>Histórico</th><th>Classe</th><th class="num">Valor</th></tr></thead>
+            <tbody>
+              ${monthTx.map(t => `
+                <tr>
+                  <td>${t.date.split("-").reverse().join("/")}</td>
+                  <td>${escapeHtml(t.desc)}</td>
+                  <td>${escapeHtml(t.category)}</td>
+                  <td class="num ${t.amount >= 0 ? "pos" : "neg"}"><strong>${fmtBRL(t.amount)}</strong></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // --- CONDOMÍNIOS & REGRAS ---
+    function addCondo(e) {
+      e.preventDefault();
+      const name = document.getElementById("newCondoName").value.trim();
+      const cnpj = document.getElementById("newCondoCnpj").value.trim();
+      const bank = document.getElementById("newCondoBank").value.trim();
+      const initialBalance = parseFloat(document.getElementById("newCondoInitBal").value || "0") || 0;
+      if (!name) return;
+
+      const id = "condo-" + Date.now();
+      state.condos.push({ id, name, cnpj, bank, initialBalance });
+      state.activeCondoId = id;
+      saveState();
+      document.getElementById("newCondoName").value = "";
+      document.getElementById("newCondoCnpj").value = "";
+      document.getElementById("newCondoBank").value = "";
+      document.getElementById("newCondoInitBal").value = "0.00";
+      renderAll();
+    }
+
+    function renderCondosTable() {
+      document.getElementById("condosTable").innerHTML = `
+        <thead><tr><th>Nome</th><th>CNPJ</th><th>Conta Bancária</th><th class="num">Saldo Inicial</th></tr></thead>
+        <tbody>
+          ${state.condos.map(c => `
+            <tr>
+              <td><strong>${escapeHtml(c.name)}</strong></td>
+              <td>${escapeHtml(c.cnpj || "—")}</td>
+              <td>${escapeHtml(c.bank || "—")}</td>
+              <td class="num">${fmtBRL(c.initialBalance || 0)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      `;
+    }
+
+    function addRule(e) {
+      e.preventDefault();
+      const keyword = document.getElementById("ruleKeyword").value.trim();
+      const type = document.getElementById("ruleType").value;
+      const category = document.getElementById("ruleCategory").value;
+      if (!keyword) return;
+
+      state.rules.unshift({ keyword, type, category });
+      saveState();
+      document.getElementById("ruleKeyword").value = "";
+      renderRulesTable();
+    }
+
+    function deleteRule(idx) {
+      state.rules.splice(idx, 1);
+      saveState();
+      renderRulesTable();
+    }
+
+    function renderRulesTable() {
+      document.getElementById("rulesTable").innerHTML = `
+        <thead><tr><th>Palavra-Chave (Contém)</th><th>Tipo</th><th>Classe Destino</th><th>Ação</th></tr></thead>
+        <tbody>
+          ${state.rules.map((r, idx) => `
+            <tr>
+              <td><strong>${escapeHtml(r.keyword)}</strong></td>
+              <td>${r.type === "entrada" ? "Entrada" : "Saída"}</td>
+              <td>${escapeHtml(r.category)}</td>
+              <td><button class="danger" onclick="deleteRule(${idx})">Remover</button></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      `;
+    }
+
+    // --- EXPORTAÇÃO / BACKUP ---
+    function exportCSV() {
+      const rows = getCondoTransactionsOrdered();
+      const header = ["Data", "Competencia", "Condominio", "Tipo", "Classe", "Descricao", "Valor", "Origem"];
+      const condoName = getActiveCondo().name.replace(/"/g, '""');
+      const lines = [
+        header.join(";"),
+        ...rows.map(r => [
+          r.date,
+          r.ym,
+          `"${condoName}"`,
+          r.type,
+          `"${r.category.replace(/"/g, '""')}"`,
+          `"${r.desc.replace(/"/g, '""')}"`,
+          Number(r.amount).toFixed(2).replace(".", ","),
+          r.source || "Manual"
+        ].join(";"))
+      ];
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `lancamentos-${getActiveCondo().id}.csv`;
+      a.click();
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `backup-condominios-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    function importBackupJSON(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      file.text().then(txt => {
+        const parsed = JSON.parse(txt);
+        if (parsed && Array.isArray(parsed.condos) && Array.isArray(parsed.transactions)) {
+          state = parsed;
+          saveState();
+          renderAll();
+          alert("Backup restaurado com sucesso.");
+        } else {
+          alert("Arquivo de backup inválido.");
+        }
+      });
+    }
+
+    loadState();
+  </script>
+</body>
+</html>
